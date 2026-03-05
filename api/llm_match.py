@@ -45,7 +45,7 @@ def call_openai_chat(messages, api_key):
     """Call OpenAI Chat Completions API using urllib."""
     url = "https://api.openai.com/v1/chat/completions"
     payload = json.dumps({
-        "model": "gpt-4o-mini",
+        "model": "gpt-4o",
         "messages": messages,
         "temperature": 0.3,
         "max_tokens": 2000,
