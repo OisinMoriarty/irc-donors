@@ -247,6 +247,19 @@
   .match-btn:hover { opacity: 0.9; }
   .match-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+  .match-btn-llm {
+    background: linear-gradient(135deg, #0a7c42, #065f32);
+  }
+
+  .card-reason {
+    font-size: 0.82rem;
+    color: #0a7c42;
+    font-style: italic;
+    padding: 0.4rem 0.6rem;
+    background: #e6f9f0;
+    border-radius: 6px;
+  }
+
   .match-status {
     margin-top: 1rem;
     font-size: 0.9rem;
@@ -379,7 +392,10 @@
       <h2>Find Matching Funds</h2>
       <p class="subtitle">Paste your charity's mission statement below and we'll find the most relevant funders using AI-powered semantic matching.</p>
       <textarea id="missionInput" placeholder="e.g. We work to provide clean drinking water and sanitation facilities to rural communities in sub-Saharan Africa, with a focus on school WASH programmes and community-led total sanitation..."></textarea>
-      <button class="match-btn" id="matchBtn" onclick="findMatches()">Find Matching Funds</button>
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="match-btn" id="vectorBtn" onclick="findMatches('vector')">Vector Search</button>
+        <button class="match-btn match-btn-llm" id="llmBtn" onclick="findMatches('llm')">LLM Search</button>
+      </div>
       <div class="match-status" id="matchStatus"></div>
     </div>
   </div>
@@ -476,18 +492,29 @@ function filterData() {
 }
 
 // --- Match ---
-async function findMatches() {
+async function findMatches(mode) {
   const mission = document.getElementById('missionInput').value.trim();
   if (!mission) return;
 
-  const btn = document.getElementById('matchBtn');
+  const vectorBtn = document.getElementById('vectorBtn');
+  const llmBtn = document.getElementById('llmBtn');
   const status = document.getElementById('matchStatus');
-  btn.disabled = true;
-  btn.textContent = 'Searching...';
-  status.textContent = 'Analysing your mission statement against 309 funds...';
+
+  vectorBtn.disabled = true;
+  llmBtn.disabled = true;
+
+  const isLLM = mode === 'llm';
+  const activeBtn = isLLM ? llmBtn : vectorBtn;
+  const endpoint = isLLM ? '/api/llm_match' : '/api/match';
+  const origText = activeBtn.textContent;
+
+  activeBtn.textContent = 'Searching...';
+  status.textContent = isLLM
+    ? 'LLM is analysing all 309 funds against your mission (this takes 10-20 seconds)...'
+    : 'Running vector similarity search...';
 
   try {
-    const resp = await fetch('/api/match', {
+    const resp = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mission }),
@@ -499,17 +526,18 @@ async function findMatches() {
     }
 
     const data = await resp.json();
-    renderMatchResults(data.results);
+    renderMatchResults(data.results, isLLM ? 'LLM Search' : 'Vector Search');
     status.textContent = '';
   } catch (e) {
     status.textContent = 'Error: ' + e.message;
   } finally {
-    btn.disabled = false;
-    btn.textContent = 'Find Matching Funds';
+    vectorBtn.disabled = false;
+    llmBtn.disabled = false;
+    activeBtn.textContent = origText;
   }
 }
 
-function renderMatchResults(results) {
+function renderMatchResults(results, label) {
   const container = document.getElementById('matchResults');
   if (!results.length) {
     container.innerHTML = '<p class="no-results">No matches found.</p>';
@@ -517,7 +545,7 @@ function renderMatchResults(results) {
   }
 
   container.innerHTML = `
-    <h3>Top ${results.length} Matching Funds</h3>
+    <h3>Top ${results.length} Matching Funds <span style="font-weight:400;color:#888;font-size:0.85rem">via ${label || 'Search'}</span></h3>
     <div class="match-grid">
       ${results.map((d, i) => `
         <div class="card" onclick="openMatchModal(${i})">
@@ -527,6 +555,7 @@ function renderMatchResults(results) {
             ${sourceBadge(d.source)}
           </div>
           <div class="score-bar"><div class="score-bar-fill" style="width:${d.score}%"></div></div>
+          ${d.reason ? `<div class="card-reason">${escHtml(d.reason)}</div>` : ''}
           ${d.description ? `<div class="card-desc">${escHtml(d.description)}</div>` : ''}
           ${d.countries ? `<div class="card-meta">${escHtml(truncate(d.countries, 100))}</div>` : ''}
           <div class="card-links">
@@ -556,6 +585,7 @@ function openModalData(d) {
       ${d.score ? `<span class="badge badge-score">${d.score}% match</span>` : ''}
       ${sourceBadge(d.source)}
     </div>
+    ${d.reason ? `<div class="modal-section"><h3>Why this matches</h3><p style="color:#0a7c42;font-style:italic">${escHtml(d.reason)}</p></div>` : ''}
     ${d.description ? `<div class="modal-section"><h3>About</h3><p>${escHtml(d.description)}</p></div>` : ''}
     ${d.website ? `<div class="modal-section"><h3>Website</h3><p><a href="${escAttr(d.website)}" target="_blank" rel="noopener">${escHtml(d.website)}</a></p></div>` : ''}
     ${d.countries ? `<div class="modal-section"><h3>Geographic Focus</h3><p>${escHtml(d.countries)}</p></div>` : ''}
