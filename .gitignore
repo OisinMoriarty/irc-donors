@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 /scrape_philea_test.py
+.env
+.vercel
