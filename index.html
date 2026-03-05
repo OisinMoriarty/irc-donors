@@ -235,9 +235,6 @@
     <option value="WASH Funders">WASH Funders</option>
     <option value="Philea, WASH Funders">Both</option>
   </select>
-  <select id="countryFilter">
-    <option value="">All countries</option>
-  </select>
 </div>
 
 <div class="stats" id="stats"></div>
@@ -325,11 +322,8 @@ function closeModal() { document.getElementById('modal').classList.remove('activ
 function filterData() {
   const q = document.getElementById('search').value.toLowerCase();
   const source = document.getElementById('sourceFilter').value;
-  const country = document.getElementById('countryFilter').value.toLowerCase();
-
   const filtered = DATA.filter(d => {
     if (source && d.source !== source) return false;
-    if (country && !(d.countries || '').toLowerCase().includes(country)) return false;
     if (q) {
       const haystack = (d.name + ' ' + d.description + ' ' + d.countries + ' ' + d.location).toLowerCase();
       return haystack.includes(q);
@@ -339,29 +333,8 @@ function filterData() {
   renderCards(filtered);
 }
 
-function buildCountryFilter() {
-  const countries = new Set();
-  const commonCountries = ['Germany', 'Italy', 'France', 'Spain', 'Netherlands', 'UK', 'Belgium',
-    'Switzerland', 'Denmark', 'Finland', 'Norway', 'Sweden', 'Austria', 'Portugal', 'Ireland',
-    'Turkey', 'Poland', 'Romania', 'Bulgaria', 'Croatia', 'Czech', 'Luxembourg', 'Global', 'Europe',
-    'Africa', 'Asia', 'Latin America'];
-  commonCountries.forEach(c => {
-    if (DATA.some(d => (d.countries || '').toLowerCase().includes(c.toLowerCase()))) {
-      countries.add(c);
-    }
-  });
-  const sel = document.getElementById('countryFilter');
-  [...countries].sort().forEach(c => {
-    const opt = document.createElement('option');
-    opt.value = c;
-    opt.textContent = c;
-    sel.appendChild(opt);
-  });
-}
-
 document.getElementById('search').addEventListener('input', filterData);
 document.getElementById('sourceFilter').addEventListener('change', filterData);
-document.getElementById('countryFilter').addEventListener('change', filterData);
 document.getElementById('modalClose').addEventListener('click', closeModal);
 document.getElementById('modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
@@ -370,7 +343,6 @@ fetch('data.json')
   .then(r => r.json())
   .then(d => {
     DATA = d;
-    buildCountryFilter();
     renderCards(DATA);
   });
 </script>
